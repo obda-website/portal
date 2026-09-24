@@ -1,6 +1,7 @@
 const CONFIG = {
   title: "🔐 Portal",
-  // SHA-256 of the admin password, compared against the hash of what the user types.
+  // sha256 of the built-in default admin password (local-only fallback; the
+  // shared password lives on the worker and is verified via POST /admin/verify).
   // Regenerate with: node -e "console.log(require('crypto').createHash('sha256').update('PASSWORD').digest('hex'))"
   adminPasswordHash: "dd0f9fe802a110447db4412966b146a9fd6196f34ec3ddf93cf15bd36b2a8634"
 };
@@ -177,8 +178,7 @@ function init() {
       ok = true;
     } else {
       const pw = $("#password").value;
-      const adminHash = (await remoteAdminHashOrNull()) || expectedHash("admin");
-      ok = pw !== "" && (await sha256(pw)) === adminHash;
+      ok = await verifyAdmin(pw, expectedHash("admin"));
     }
     if (ok) {
       role = selectedRole;

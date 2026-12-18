@@ -54,6 +54,7 @@ $("#gate-form").addEventListener("submit", async (e) => {
   const pw = $("#gate-password").value;
   if (await verifyAdmin(pw, expectedHash("admin"))) {
     adminPw = pw;
+    setAdminAuth(pw); // memory-only; enables authenticated fetches from this popup
     sessionStorage.setItem(SESSION_KEY, "admin");
     sessionStorage.setItem(POPUP_UNLOCK_KEY, "1");
     $("#gate-password").value = "";
@@ -138,6 +139,7 @@ async function save() {
       if (res.status === 401) {
         showSaveError("Admin password rejected — please re-enter");
         adminPw = "";
+        setAdminAuth(null);
         sessionStorage.removeItem(POPUP_UNLOCK_KEY);
         setGate();
         return;
@@ -157,11 +159,17 @@ $("#add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("#f-text").value.trim();
   if (!text) { $("#f-text").focus(); return; }
+  const url = $("#f-url").value.trim();
+  if (url && !isUrl(url)) {
+    flash("URL must start with http:// or https://", true);
+    $("#f-url").focus();
+    return;
+  }
   tiles.push({
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
     icon: $("#f-icon").value.trim() || "🔗",
     text,
-    url: $("#f-url").value.trim(),
+    url,
     visibility: $("#f-vis").value
   });
   e.target.reset();
@@ -184,6 +192,7 @@ $("#hide-admin").addEventListener("change", async () => {
       if (res.status === 401) {
         showSaveError("Admin password rejected — please re-enter");
         adminPw = "";
+        setAdminAuth(null);
         sessionStorage.removeItem(POPUP_UNLOCK_KEY);
         setGate();
         return;
@@ -235,6 +244,7 @@ async function savePassword() {
       }
       if (!res.ok) throw new Error(res.status);
       adminPw = next;
+      setAdminAuth(next);
     } catch (e) {
       localStorage.setItem(PW_KEYS.admin, nextHash);
       input.value = "";

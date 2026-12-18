@@ -22,6 +22,22 @@ async function sha256(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/* ---- admin auth (in-memory only; never persisted) ---- */
+
+let adminAuthPw = null;
+
+// Remember the admin password for this page session so authenticated fetches
+// (tile list, reorder) can present X-Portal-Password. Memory only — a reload,
+// logout, or popup close clears it.
+function setAdminAuth(pw) {
+  adminAuthPw = pw || null;
+}
+
+async function authHeaders() {
+  if (!adminAuthPw) return {};
+  return { "X-Portal-Password": await sha256(adminAuthPw) };
+}
+
 /* ---- remote tile storage (Cloudflare Worker + KV) ---- */
 
 let remoteTiles = null; // null = not loaded (or unavailable)
@@ -30,7 +46,7 @@ let remoteFailed = false;
 async function fetchRemoteTiles() {
   if (!PORTAL_API || remoteFailed) return null;
   try {
-    const res = await fetch(PORTAL_API + "/tiles", { cache: "no-store" });
+    const res = await fetch(PORTAL_API + "/tiles", { cache: "no-store", headers: await authHeaders() });
     if (!res.ok) throw new Error(res.status);
     const data = await res.json();
     return Array.isArray(data) ? data : null;

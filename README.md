@@ -30,10 +30,10 @@ Note: the default password's hash is committed to this repo (crackable offline i
 
 - Login portal: "Cool stuff" (regular) is open with no password; "Admin" uses a password
 - Tiles with an icon (emoji or image URL), label, and URL — click opens in a new tab
-- Any user can **Edit layout** to rearrange tiles (◀ / ▶ on each tile) and **Done** to save — order is remembered
+- Admin can **Edit layout** to rearrange tiles (◀ / ▶ on each tile) and **Done** to save — the order is shared across all browsers (regular users no longer rearrange the shared list)
 - Admin sees an ⚙ Admin button that opens the tile manager in a separate popup window
 - Tile manager (tilemanager.html): add tiles, remove tiles, and toggle each tile's visibility (All users / Regular only / Admin only) — changes appear on the main page immediately. Requires the admin password.
-- Regular users see **all** tiles; "Admin only" tiles appear as locked placeholders (no link, not clickable, ADMIN badge). The admin panel's "Hide admin tiles from regular users" checkbox (shared setting) hides them entirely instead.
+- Regular users see **all** tiles; "Admin only" tiles appear as locked placeholders (no link, not clickable, ADMIN badge). The admin panel's "Hide admin tiles from regular users" checkbox (shared setting) hides them entirely instead. The worker strips admin-tile URLs from unauthenticated tile-list responses, so the public JSON never exposes admin-tile links (admin browsers authenticate and receive full data).
 - The admin password can be changed from the admin portal — verified and stored hashed on Cloudflare, so it applies to all browsers; "Reset" restores the built-in default
 - Zoom slider (90–300px) for tile size, remembered per browser
 - Dark theme only; responsive for mobile and desktop
@@ -54,7 +54,7 @@ To manage it from this folder (requires a free Cloudflare account, one-time `npx
 - Change the shared admin password: use the admin panel (stored in KV by the worker). To rotate the *bootstrap* default instead, set a new `EDIT_PASSWORD_HASH` = `sha256(PEPPER + sha256(pw))` via `npx wrangler secret bulk <file> --config wrangler.local.jsonc`.
 - Inspect/backup tile data: `npx wrangler kv key get tiles --namespace-id <TILES namespace id from wrangler.local.jsonc>`
 
-Behavior: the shared store wins when reachable; if the worker is down/unconfigured, the page falls back to per-browser `localStorage` (existing behavior), so the site never breaks. Tile reordering is public; adding/removing tiles, changing visibility, and changing the admin password require the admin password (checked by the worker — the password never exists in the repo, only hashes).
+Behavior: the shared store wins when reachable; if the worker is down/unconfigured, the page falls back to per-browser `localStorage` (existing behavior), so the site never breaks. Tile reordering, adding/removing tiles, changing visibility, and changing the admin password require the admin password (checked by the worker — the password never exists in the repo, only hashes). Admin-tile URLs are stripped from unauthenticated tile-list responses; tile URLs must be empty or start with `http://` / `https://`.
 
 ## Deploy to GitHub Pages
 

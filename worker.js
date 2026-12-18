@@ -1,9 +1,11 @@
 // Portal tile storage: Cloudflare Worker + KV.
 //
 // Endpoints:
-//   GET  /tiles        -> shared tile list (public)
+//   GET  /tiles        -> shared tile list (public; admin-tile urls are stripped
+//                         unless a valid X-Portal-Password header is sent)
 //   PUT  /tiles        -> replace tile list (requires admin password)
-//   POST /tiles/order  -> reorder tiles by id (public; must be a permutation of stored ids)
+//   POST /tiles/order  -> reorder tiles by id (requires admin password; must be
+//                         a permutation of stored ids)
 //   GET  /settings     -> shared settings (public): { hideAdminTiles: boolean }
 //   PUT  /settings     -> replace settings (requires admin password)
 //   POST /admin/verify -> check admin password: { h: sha256(pw) } -> { ok: boolean }
@@ -42,6 +44,14 @@ async function sha256hex(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// Constant-time string comparison (inputs here are 64-char hex digests).
+function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 function json(body, status, env, origin) {
   return new Response(JSON.stringify(body), {
     status,
@@ -64,12 +74,14 @@ async function outerHash(env, inner) {
 
 // `inner` is sha256(pw). KV is authoritative once set; the bootstrap secret
 // is only used while KV is empty (single source of truth — no backdoor).
+// Fails closed when PEPPER is missing: a total lockout is better than an
+// unpeppered comparison.
 async function passwordOk(env, inner) {
-  if (!inner) return false;
+  if (!inner || !env.PEPPER) return false;
   const outer = await outerHash(env, inner);
   const kvHash = await storedHash(env);
-  if (kvHash) return outer === kvHash;
-  return !!(env.EDIT_PASSWORD_HASH && outer === env.EDIT_PASSWORD_HASH);
+  if (kvHash) return safeEqual(outer, kvHash);
+  return !!(env.EDIT_PASSWORD_HASH && safeEqual(outer, env.EDIT_PASSWORD_HASH));
 }
 
 async function authorized(request, env) {
@@ -88,6 +100,7 @@ function validTiles(v) {
       typeof t.text === "string" && t.text.length <= 100 &&
       typeof t.icon === "string" && t.icon.length <= 200 &&
       typeof t.url === "string" && t.url.length <= 500 &&
+      (t.url === "" || /^https?:\/\//i.test(t.url)) &&
       ["all", "regular", "admin"].includes(t.visibility)
   );
 }
@@ -105,7 +118,14 @@ export default {
     }
 
     if (url.pathname === "/tiles" && request.method === "GET") {
-      const tiles = await env.TILES.get("tiles", "json");
+      let tiles = await env.TILES.get("tiles", "json");
+      if (Array.isArray(tiles)) {
+        // Full list only for callers presenting a valid admin password; everyone
+        // else gets admin-tile urls stripped (labels/icons stay for locked tiles).
+        const authed =
+          !!request.headers.get("X-Portal-Password") && (await authorized(request, env));
+        if (!authed) tiles = tiles.map((t) => (t && t.visibility === "admin" ? { ...t, url: "" } : t));
+      }
       return json(tiles ?? null, 200, env, origin);
     }
 
@@ -125,6 +145,9 @@ export default {
     }
 
     if (url.pathname === "/tiles/order" && request.method === "POST") {
+      if (!(await authorized(request, env))) {
+        return json({ error: "unauthorized" }, 401, env, origin);
+      }
       const tiles = await env.TILES.get("tiles", "json");
       if (!Array.isArray(tiles)) return json({ error: "no tiles yet" }, 409, env, origin);
       let body;

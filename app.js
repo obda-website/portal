@@ -50,7 +50,7 @@ async function moveTile(tile, dir) {
     try {
       const res = await fetch(PORTAL_API + "/tiles/order", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
         body: JSON.stringify({ order: full.map((x) => x.id) })
       });
       if (!res.ok) throw new Error(res.status);
@@ -148,6 +148,7 @@ function showMain() {
   $("#login-view").classList.add("hidden");
   $("#main-view").classList.remove("hidden");
   $("#admin-btn").classList.toggle("hidden", role !== "admin");
+  $("#edit-btn").classList.toggle("hidden", role !== "admin"); // layout editing is admin-only
   $("#role-footer").textContent = role === "admin" ? "Logged in as Admin" : "Logged in as Cool stuff";
   render();
 }
@@ -179,6 +180,7 @@ function init() {
     } else {
       const pw = $("#password").value;
       ok = await verifyAdmin(pw, expectedHash("admin"));
+      if (ok) setAdminAuth(pw); // memory-only; enables authenticated fetches
     }
     if (ok) {
       role = selectedRole;

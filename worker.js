@@ -90,6 +90,10 @@ async function authorized(request, env) {
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
+// Raster-only data-URL icons (SVG excluded — minimal attack surface);
+// 100k base64 chars ≈ 75 KB of binary.
+const DATA_IMG_RE = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
 function validTiles(v) {
   if (!Array.isArray(v) || v.length > 500) return false;
   return v.every(
@@ -98,7 +102,8 @@ function validTiles(v) {
       typeof t === "object" &&
       typeof t.id === "string" && t.id.length > 0 && t.id.length <= 64 &&
       typeof t.text === "string" && t.text.length <= 100 &&
-      typeof t.icon === "string" && t.icon.length <= 200 &&
+      typeof t.icon === "string" &&
+      (t.icon.length <= 200 || (t.icon.length <= 100000 && DATA_IMG_RE.test(t.icon))) &&
       typeof t.url === "string" && t.url.length <= 500 &&
       (t.url === "" || /^https?:\/\//i.test(t.url)) &&
       ["all", "regular", "admin"].includes(t.visibility)

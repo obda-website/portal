@@ -16,6 +16,7 @@ const DEFAULT_TILES = [
 
 const $ = (s) => document.querySelector(s);
 const isUrl = (v) => /^https?:\/\//i.test(v || "");
+const isDataImg = (v) => /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v || "");
 
 async function sha256(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));

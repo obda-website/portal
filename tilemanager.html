@@ -35,7 +35,11 @@
           <option value="admin">Admin only</option>
         </select>
         <button type="submit" class="primary">Add</button>
-        <p class="hint muted">Icon: an emoji or a link to an image.</p>
+        <div class="icon-upload">
+          <input type="file" id="f-icon-file" accept="image/png,image/jpeg,image/gif,image/webp" title="PNG / JPEG / GIF / WebP, max 64 KB">
+          <img id="icon-preview" class="hidden" alt="">
+        </div>
+        <p class="hint muted">Icon: an emoji, an image URL, or upload an image (≤64 KB — an upload overrides the icon field).</p>
       </form>
     </div>
 

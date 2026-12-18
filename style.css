@@ -317,6 +317,9 @@ footer {
   gap: 8px;
 }
 #add-form .hint { grid-column: 1 / -1; font-size: .75rem; margin: 0; }
+.icon-upload { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.icon-upload input[type="file"] { flex: 1; min-width: 0; font-size: .78rem; padding: 4px; }
+#icon-preview { width: 30px; height: 30px; object-fit: contain; border-radius: 4px; flex: 0 0 auto; }
 .row {
   display: flex;
   align-items: center;

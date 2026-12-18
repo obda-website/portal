@@ -79,7 +79,7 @@ function render() {
 
     const iconEl = document.createElement("span");
     iconEl.className = "row-icon";
-    if (isUrl(t.icon)) {
+    if (isUrl(t.icon) || isDataImg(t.icon)) {
       const img = document.createElement("img");
       img.src = t.icon;
       img.alt = "";
@@ -155,6 +155,52 @@ async function save() {
   showSaved();
 }
 
+/* ---- icon upload ---- */
+
+const ICON_FILE_MAX = 64 * 1024; // 64 KB; icons render at 48–90 px
+let pendingIcon = null; // data URL chosen via the file picker
+
+function clearPendingIcon() {
+  pendingIcon = null;
+  const prev = $("#icon-preview");
+  prev.src = "";
+  prev.classList.add("hidden");
+}
+
+$("#f-icon-file").addEventListener("change", () => {
+  const f = $("#f-icon-file").files[0];
+  clearPendingIcon();
+  if (!f) return;
+  if (!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) {
+    flash("Image must be PNG, JPEG, GIF, or WebP", true);
+    $("#f-icon-file").value = "";
+    return;
+  }
+  if (f.size > ICON_FILE_MAX) {
+    flash("Image too large — max 64 KB", true);
+    $("#f-icon-file").value = "";
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result);
+    if (!isDataImg(dataUrl)) {
+      flash("Could not read that image", true);
+      $("#f-icon-file").value = "";
+      return;
+    }
+    pendingIcon = dataUrl;
+    const prev = $("#icon-preview");
+    prev.src = dataUrl;
+    prev.classList.remove("hidden");
+  };
+  reader.onerror = () => {
+    flash("Could not read that image", true);
+    $("#f-icon-file").value = "";
+  };
+  reader.readAsDataURL(f);
+});
+
 $("#add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("#f-text").value.trim();
@@ -167,12 +213,13 @@ $("#add-form").addEventListener("submit", (e) => {
   }
   tiles.push({
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-    icon: $("#f-icon").value.trim() || "🔗",
+    icon: pendingIcon || $("#f-icon").value.trim() || "🔗",
     text,
     url,
     visibility: $("#f-vis").value
   });
   e.target.reset();
+  clearPendingIcon();
   $("#f-icon").focus();
   save();
   render();

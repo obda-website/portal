@@ -95,7 +95,7 @@ async function render() {
 
     const icon = document.createElement("div");
     icon.className = "icon";
-    if (isUrl(t.icon)) {
+    if (isUrl(t.icon) || isDataImg(t.icon)) {
       const img = document.createElement("img");
       img.src = t.icon;
       img.alt = "";

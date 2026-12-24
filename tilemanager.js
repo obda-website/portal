@@ -60,6 +60,12 @@ $("#gate-form").addEventListener("submit", async (e) => {
     $("#gate-password").value = "";
     $("#gate-error").textContent = "";
     setGate();
+    // Reload tiles WITH auth: the pre-unlock load was anonymous, and the
+    // worker strips admin-tile urls from anonymous responses — saving that
+    // stripped list back would erase those urls from KV.
+    remoteTiles = null;
+    tiles = await loadTiles();
+    render();
   } else {
     $("#gate-error").textContent = "Wrong password";
     $("#gate-password").value = "";

@@ -281,6 +281,9 @@ function init() {
     }
     if (ok) {
       role = selectedRole;
+      // Admin session: refetch tiles with auth so admin-tile urls come back
+      // (the anonymous load that seeded remoteTiles had them stripped).
+      if (selectedRole === "admin") remoteTiles = null;
       sessionStorage.setItem(SESSION_KEY, role);
       $("#password").value = "";
       showMain();

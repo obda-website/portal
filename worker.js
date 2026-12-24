@@ -145,6 +145,21 @@ export default {
         return json({ error: "bad json" }, 400, env, origin);
       }
       if (!validTiles(body)) return json({ error: "invalid tiles" }, 400, env, origin);
+      // Safety net: a stale client that loaded the tile list anonymously
+      // (admin-tile urls stripped) must not be able to write those empties
+      // back over real urls. Tile urls are not editable in the admin UI, so
+      // an incoming empty url on an existing admin tile that has a stored
+      // one always means "stripped load" — keep the stored url.
+      const stored = await env.TILES.get("tiles", "json");
+      if (Array.isArray(stored)) {
+        const storedById = new Map(stored.map((t) => [t && t.id, t]));
+        body = body.map((t) => {
+          const prev = storedById.get(t.id);
+          return t.visibility === "admin" && t.url === "" && prev && prev.visibility === "admin" && prev.url
+            ? { ...t, url: prev.url }
+            : t;
+        });
+      }
       await env.TILES.put("tiles", JSON.stringify(body));
       return json({ saved: body.length }, 200, env, origin);
     }

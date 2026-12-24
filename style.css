@@ -243,11 +243,36 @@ button.active {
 }
 body.editing .tile {
   padding-bottom: 46px;
+  cursor: grab;
+  user-select: none;
+}
+body.editing .tile:active {
+  cursor: grabbing;
 }
 body.editing .tile:hover {
   transform: none;
   box-shadow: none;
 }
+.tile-ghost { opacity: .35; }
+.tile-drag { opacity: .85; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.order-error {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  background: var(--bg-2);
+  border: 1px solid var(--danger);
+  color: var(--text);
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  font-size: .85rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s;
+  z-index: 50;
+}
+.order-error.show { opacity: 1; }
 
 footer {
   text-align: center;

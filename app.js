@@ -32,6 +32,81 @@ async function visibleTiles() {
   return tiles.filter((t) => tileVisibleFor(t, role, hideAdmin));
 }
 
+/* ---- tile ordering (arrows + drag) ---- */
+
+let sortable = null;
+let orderErrorTimer = null;
+
+function showOrderError(msg) {
+  let el = $("#order-error");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "order-error";
+    el.className = "order-error";
+    el.setAttribute("role", "status");
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(orderErrorTimer);
+  orderErrorTimer = setTimeout(() => el.classList.remove("show"), 4000);
+}
+
+// Persist a full tile-list reorder. The localStorage mirror is written only
+// on success — a rejected reorder must not desync the local copy from remote.
+async function saveOrder(full) {
+  if (usingRemote()) {
+    let res;
+    try {
+      res = await fetch(PORTAL_API + "/tiles/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+        body: JSON.stringify({ order: full.map((x) => x.id) })
+      });
+    } catch (e) {
+      remoteTiles = await fetchRemoteTiles();
+      render();
+      showOrderError("Could not save — check your connection");
+      return false;
+    }
+    if (res.status === 401) {
+      setAdminAuth(null);
+      remoteTiles = await fetchRemoteTiles();
+      render();
+      showOrderError("Admin session expired — log out and back in to rearrange");
+      return false;
+    }
+    if (!res.ok) {
+      remoteTiles = await fetchRemoteTiles();
+      render();
+      showOrderError("Save failed (HTTP " + res.status + ")");
+      return false;
+    }
+    remoteTiles = full;
+  }
+  localStorage.setItem(TILES_KEY, JSON.stringify(full));
+  render();
+  return true;
+}
+
+// Merge a new visible order (DOM ids) back into the full list: tiles this
+// viewer can't see stay anchored at their original indices; the visible
+// slots are filled in the new order. Returns null if the ids don't form an
+// exact permutation of the visible set (caller re-renders instead).
+function mergeVisibleOrder(full, newVisibleIds, vis) {
+  const byId = new Map(full.map((t) => [t.id, t]));
+  const visibleIds = full.filter(vis).map((t) => t.id);
+  if (
+    newVisibleIds.length !== visibleIds.length ||
+    new Set(newVisibleIds).size !== newVisibleIds.length ||
+    !newVisibleIds.every((id) => visibleIds.includes(id))
+  ) return null;
+  const out = [];
+  let vi = 0;
+  for (const t of full) out.push(vis(t) ? byId.get(newVisibleIds[vi++]) : t);
+  return out;
+}
+
 async function moveTile(tile, dir) {
   const full = await loadTiles();
   const s = await remoteSettingsOrNull();
@@ -45,22 +120,41 @@ async function moveTile(tile, dir) {
   if (j < 0 || j >= full.length) return;
   const [t] = full.splice(i, 1);
   full.splice(j, 0, t);
+  await saveOrder(full);
+}
 
-  if (usingRemote()) {
-    try {
-      const res = await fetch(PORTAL_API + "/tiles/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-        body: JSON.stringify({ order: full.map((x) => x.id) })
-      });
-      if (!res.ok) throw new Error(res.status);
-      remoteTiles = full;
-    } catch (e) {
-      remoteTiles = await fetchRemoteTiles();
-    }
+// SortableJS onEnd: rebuild the order from the DOM and save.
+async function onDragEnd() {
+  const full = await loadTiles();
+  const s = await remoteSettingsOrNull();
+  const hideAdmin = !!(s && s.hideAdminTiles);
+  const vis = (t) => tileVisibleFor(t, role, hideAdmin);
+  const newVisibleIds = [...$("#tile-grid").querySelectorAll(".tile")].map((el) => el.dataset.id);
+  const merged = mergeVisibleOrder(full, newVisibleIds, vis);
+  if (!merged) { render(); return; } // sanity failed — rebuild the canonical view
+  // Dropped back where it started: don't spend a KV write.
+  if (!merged.some((t, k) => t.id !== full[k].id)) { render(); return; }
+  await saveOrder(merged);
+}
+
+// SortableJS lives only while edit mode is on: mounted after render rebuilds
+// the grid, destroyed on the way out (it manages draggable attrs itself).
+function syncSortable() {
+  const want = editMode && !!window.Sortable;
+  if (want && !sortable) {
+    sortable = new window.Sortable($("#tile-grid"), {
+      animation: 150,
+      filter: ".tile-ctrls", // ◀▶ stay clickable, never start a drag
+      ghostClass: "tile-ghost",
+      dragClass: "tile-drag",
+      delay: 200, // touch: press-and-hold before dragging so scrolling still works
+      delayOnTouchOnly: true,
+      onEnd: onDragEnd
+    });
+  } else if (!want && sortable) {
+    sortable.destroy();
+    sortable = null;
   }
-  localStorage.setItem(TILES_KEY, JSON.stringify(full));
-  render();
 }
 
 function setEdit(on) {
@@ -78,11 +172,13 @@ async function render() {
 
   if (!tiles.length) {
     grid.innerHTML = '<p class="muted" style="grid-column:1/-1;text-align:center;padding:48px 0">No tiles to show.</p>';
+    syncSortable();
     return;
   }
 
   for (const t of tiles) {
     const a = document.createElement("a");
+    a.dataset.id = t.id; // data-id: tile identity for SortableJS + drag merge
     const locked = role !== "admin" && t.visibility === "admin";
     a.className = "tile" + (locked ? " locked" : "");
     a.href = locked ? "#" : t.url || "#";
@@ -138,6 +234,7 @@ async function render() {
 
     grid.appendChild(a);
   }
+  syncSortable();
 }
 
 function applyZoom(v) {

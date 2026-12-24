@@ -30,7 +30,7 @@ Note: the default password's hash is committed to this repo (crackable offline i
 
 - Login portal: "Cool stuff" (regular) is open with no password; "Admin" uses a password
 - Tiles with an icon (emoji, image URL, or an uploaded image ≤64 KB — uploaded icons are stored inline as base64 data URLs), label, and URL — click opens in a new tab
-- Admin can **Edit layout** to rearrange tiles (◀ / ▶ on each tile) and **Done** to save — the order is shared across all browsers (regular users no longer rearrange the shared list)
+- Admin can **Edit layout** to rearrange tiles — drag them (SortableJS, mouse + touch) or use ◀ / ▶ — and **Done** to finish; the order is shared across all browsers (regular users no longer rearrange the shared list)
 - Admin sees an ⚙ Admin button that opens the tile manager in a separate popup window
 - Tile manager (tilemanager.html): add tiles (emoji, image URL, or icon upload), remove tiles, and toggle each tile's visibility (All users / Regular only / Admin only) — changes appear on the main page immediately. Requires the admin password.
 - Regular users see **all** tiles; "Admin only" tiles appear as locked placeholders (no link, not clickable, ADMIN badge). The admin panel's "Hide admin tiles from regular users" checkbox (shared setting) hides them entirely instead. The worker strips admin-tile URLs from unauthenticated tile-list responses, so the public JSON never exposes admin-tile links (admin browsers authenticate and receive full data).
@@ -92,3 +92,4 @@ The tile worker only answers fetches from origins listed in `ALLOW_ORIGIN` (work
 | `worker.js` | Cloudflare Worker (shared tile storage) — deploy to Cloudflare |
 | `wrangler.jsonc` | Config template for CLI deploys — real values go in gitignored `wrangler.local.jsonc` (`npx wrangler deploy --config wrangler.local.jsonc`) |
 | `style.css` | Dark theme styles |
+| `sortable.min.js` | Vendored SortableJS 1.15.7 (MIT, from jsDelivr) — drag-to-rearrange in edit mode; pinned copy served from this repo, no CDN at runtime |
